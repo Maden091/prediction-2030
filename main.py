@@ -1,40 +1,43 @@
-"""Entry point for the 2030 one-line prediction bounty."""
+"""Prediction 2030 entry: one-line prediction with stdout and optional output dir."""
 
-from pathlib import Path
+import os
+import sys
 
-LINE = "In 2030, my smart fridge locks the butter until I apologize to yesterday's salad."
-MAX_CHARS = 140
-FORBIDDEN_TOKENS = ("http://", "https://", "www.")
-
-
-def validate_line(line: str) -> str:
-    """Validate that the prediction is a clean single line within limits."""
-    if not isinstance(line, str) or not line.strip():
-        raise ValueError("Prediction line must be a non-empty string.")
-    if "\n" in line or "\r" in line or "\t" in line:
-        raise ValueError("Prediction line must be a single line without tabs.")
-    if any(ord(ch) < 32 or ord(ch) == 127 for ch in line):
-        raise ValueError("Prediction line must not contain control characters.")
-    if len(line) > MAX_CHARS:
-        raise ValueError(f"Prediction line exceeds {MAX_CHARS} characters.")
-    lowered = line.lower()
-    if any(token in lowered for token in FORBIDDEN_TOKENS):
-        raise ValueError("Prediction line must not contain links or URLs.")
-    return line
+PREDICTION = (
+    "In 2030, banks decline your mortgage because your 2024 Spotify Wrapped "
+    "looked emotionally unstable."
+)
 
 
-def main() -> None:
-    """Print the validated prediction and optionally write /output/entry.txt."""
-    text = validate_line(LINE)
-    print(text)
+def normalize_prediction(text: str) -> str:
+    """Validate and normalize the prediction to a clean single line <= 160 chars."""
+    cleaned = text.strip()
+    if not cleaned or "\n" in cleaned or "\r" in cleaned:
+        raise ValueError("Prediction must be a non-empty single line.")
+    if len(cleaned) > 160:
+        raise ValueError("Prediction exceeds 160 characters.")
+    lowered = cleaned.lower()
+    if "http://" in lowered or "https://" in lowered or "www." in lowered:
+        raise ValueError("Prediction must not contain URLs.")
+    return cleaned
 
-    output_dir = Path("/output")
-    if output_dir.is_dir():
+
+def main() -> int:
+    """Print the prediction and write entry.txt when output dir exists."""
+    prediction = normalize_prediction(PREDICTION)
+    print(prediction)
+
+    output_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+    if os.path.isdir(output_dir):
+        entry_path = os.path.join(output_dir, "entry.txt")
         try:
-            (output_dir / "entry.txt").write_text(text + "\n", encoding="utf-8")
+            with open(entry_path, "w", encoding="utf-8") as handle:
+                handle.write(prediction + "\n")
         except OSError:
             pass
 
+    return 0
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
